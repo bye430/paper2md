@@ -98,6 +98,15 @@ output/
     └── ...
 ```
 
+### Raster image OCR (screenshots / photos)
+
+Full-page OCR via PyMuPDF + the same `normalize_flow_text` path as `pdf_renderer`; used by TransRay and similar tools:
+
+```bash
+python -m src.cli ocr-text screenshot.png
+python -m src.cli ocr-text screenshot.png --ocr-dpi 300
+```
+
 ### Recognize a Single Formula Image
 
 ```bash
@@ -118,7 +127,7 @@ python -m src.cli batch images_dir/ -o results.txt
 |------|--------|------|
 | `--output, -o` | PDF sibling directory | Output directory |
 | `--pages, -p` | all pages | Page range, e.g. `1-5` or `3` |
-| `--dpi` | 216 | Rendering DPI (higher is clearer but slower) |
+| `--dpi` | 800 | PDF vector render DPI before layout/OCR/formula (env `INK2MD_PDF_DPI`, max 800) |
 | `--device, -d` | cuda | Inference device |
 | `--layout-conf` | 0.25 | Layout detection confidence threshold |
 
@@ -140,6 +149,7 @@ src/
 ├── recognizer.py              # UniMERNet formula recognition
 ├── table_recognizer.py        # StructTable recognition
 ├── pdf_renderer.py            # PDF rendering and text extraction
+├── image_ocr.py               # Raster full-page OCR (PyMuPDF)
 └── md_assembler.py            # Markdown assembly
 ```
 

@@ -12,7 +12,7 @@ from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn
 
 from .layout_detector import LayoutDetector, LayoutBlock
 from .inline_formula_detector import InlineFormulaDetector, FormulaRegion
-from .pdf_renderer import PDFRenderer, normalize_flow_text
+from .pdf_renderer import PDFRenderer, normalize_flow_text, resolve_pdf_render_dpi
 from .recognizer import FormulaRecognizer
 from .table_recognizer import TableRecognizer
 from .md_assembler import MarkdownAssembler
@@ -30,13 +30,15 @@ class PDF2MarkdownPipeline:
         formula_model_dir: str = "models/unimernet_tiny",
         formula_weight_name: str = "unimernet_tiny.pth",
         table_model_path: str = "models/struct_table",
-        dpi: int = 216,
+        dpi: int | None = None,
         device: str | None = None,
         layout_conf: float = 0.25,
         mfd_conf: float = 0.25,
+        simple_tables: bool = False,
     ):
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        self.dpi = dpi
+        self.dpi = resolve_pdf_render_dpi(dpi)
+        self.simple_tables = simple_tables
 
         console.print("[bold]Loading layout detector...[/bold]")
         self.layout_detector = LayoutDetector(
@@ -59,14 +61,19 @@ class PDF2MarkdownPipeline:
             device=self.device,
         )
 
-        console.print("[bold]Loading table recognizer (lazy)...[/bold]")
-        self.table_recognizer = TableRecognizer(
-            model_path=table_model_path,
-            device=self.device,
-            lazy_load=True,
-        )
+        self.table_recognizer = None
+        if not simple_tables:
+            console.print("[bold]Loading table recognizer (lazy)...[/bold]")
+            table_device = "cpu" if self.device == "cuda" else self.device
+            self.table_recognizer = TableRecognizer(
+                model_path=table_model_path,
+                device=table_device,
+                lazy_load=True,
+            )
+        else:
+            console.print("[bold]Simple tables:[/bold] PyMuPDF text extraction only")
 
-        self.pdf_renderer = PDFRenderer(dpi=dpi)
+        self.pdf_renderer = PDFRenderer(dpi=self.dpi)
 
     def convert(
         self,
@@ -203,16 +210,26 @@ class PDF2MarkdownPipeline:
 
         if table_images_map:
             table_indices = sorted(table_images_map.keys())
-            table_imgs = [table_images_map[k] for k in table_indices]
-            table_results = self.table_recognizer.recognize_batch(table_imgs)
-            for idx, md in zip(table_indices, table_results):
-                if md.strip():
-                    contents[idx] = md
-                else:
+            if self.simple_tables:
+                for idx in table_indices:
                     contents[idx] = self.pdf_renderer.extract_table_text(
                         page, blocks[idx].bbox
                     )
-            self.table_recognizer.unload()
+            else:
+                if self.device == "cuda":
+                    self.formula_recognizer.unload()
+                table_imgs = [table_images_map[k] for k in table_indices]
+                table_results = self.table_recognizer.recognize_batch(table_imgs)
+                for idx, md in zip(table_indices, table_results):
+                    if md.strip():
+                        contents[idx] = md
+                    else:
+                        contents[idx] = self.pdf_renderer.extract_table_text(
+                            page, blocks[idx].bbox
+                        )
+                self.table_recognizer.unload()
+                if self.device == "cuda":
+                    self.formula_recognizer.model.to(self.device)
 
         return assembler.assemble(blocks, contents, images)
 

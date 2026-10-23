@@ -71,3 +71,9 @@ class FormulaRecognizer:
         with torch.no_grad():
             output = self.model.generate({"image": processed})
         return output["pred_str"]
+
+    def unload(self):
+        """Move model off GPU to free VRAM for other models."""
+        self.model.cpu()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()

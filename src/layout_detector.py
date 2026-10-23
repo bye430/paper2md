@@ -61,6 +61,7 @@ class LayoutDetector:
             imgsz=1024,
             conf=self.conf_threshold,
             device=self.device,
+            verbose=False,
         )
 
         blocks = []
@@ -82,7 +83,13 @@ class LayoutDetector:
                 blocks.append(block)
 
         blocks = self._deduplicate(blocks)
-        blocks = self._sort_reading_order(blocks)
+        if isinstance(image, Image.Image):
+            page_w, page_h = float(image.width), float(image.height)
+        else:
+            arr = np.asarray(image)
+            page_h = float(arr.shape[0]) if arr.ndim >= 2 else 0.0
+            page_w = float(arr.shape[1]) if arr.ndim >= 2 else 0.0
+        blocks = self._sort_reading_order(blocks, page_width=page_w, page_height=page_h)
         return blocks
 
     @staticmethod
@@ -116,17 +123,31 @@ class LayoutDetector:
         return keep
 
     @staticmethod
-    def _sort_reading_order(blocks: list[LayoutBlock]) -> list[LayoutBlock]:
+    def _sort_reading_order(
+        blocks: list[LayoutBlock],
+        *,
+        page_width: float | None = None,
+        page_height: float | None = None,
+    ) -> list[LayoutBlock]:
         """Sort blocks in reading order.
 
         - Single-column pages: top-to-bottom, left-to-right.
         - Two-column pages: read left column first, then right column.
+
+        Prefer the real image size for mid-line / separation checks so gutter
+        equation numbers do not shrink ``page_width`` and collapse dual-column
+        detection into y-major interleaving.
         """
         if not blocks:
             return blocks
 
-        page_width = max(b.bbox[2] for b in blocks)
-        page_height = max(b.bbox[3] for b in blocks)
+        max_x = max(b.bbox[2] for b in blocks)
+        max_y = max(b.bbox[3] for b in blocks)
+        page_width = float(page_width) if page_width and page_width > 1 else max_x
+        page_height = float(page_height) if page_height and page_height > 1 else max_y
+        # If detections only cover part of the canvas, still use the wider span.
+        page_width = max(page_width, max_x)
+        page_height = max(page_height, max_y)
         mid_x = page_width / 2.0
 
         def row_sort(candidates: list[LayoutBlock]) -> list[LayoutBlock]:

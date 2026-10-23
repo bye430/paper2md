@@ -1,12 +1,38 @@
-"""PDF page rendering and text/image extraction using PyMuPDF."""
+"""PDF page rendering and text/image extraction using PyMuPDF.
 
+PDF pages are rasterized from the vector source at a high DPI (default 800),
+matching TransRay/Evince ``pdf-page`` — sharp glyphs for layout / OCR / formulas.
+"""
+
+from __future__ import annotations
+
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
 import fitz
-import numpy as np
 from PIL import Image
+
+# Same caps as Evince / TransRay pdf-page (TRANSRAY_PDF_DPI).
+DEFAULT_PDF_RENDER_DPI = 800
+MIN_PDF_RENDER_DPI = 96
+MAX_PDF_RENDER_DPI = 800
+
+
+def resolve_pdf_render_dpi(explicit: int | None = None) -> int:
+    """Resolve PDF raster DPI: explicit → ``INK2MD_PDF_DPI`` / ``TRANSRAY_PDF_DPI`` → 800."""
+    if explicit is not None:
+        return max(MIN_PDF_RENDER_DPI, min(int(explicit), MAX_PDF_RENDER_DPI))
+    for key in ("INK2MD_PDF_DPI", "TRANSRAY_PDF_DPI"):
+        raw = (os.environ.get(key) or "").strip()
+        if not raw:
+            continue
+        try:
+            return max(MIN_PDF_RENDER_DPI, min(int(raw), MAX_PDF_RENDER_DPI))
+        except ValueError:
+            pass
+    return DEFAULT_PDF_RENDER_DPI
 
 
 @dataclass
@@ -55,14 +81,14 @@ def _join_wrapped_lines_in_paragraph(para: str) -> str:
 class PDFRenderer:
     """Render PDF pages to images and extract embedded content."""
 
-    def __init__(self, dpi: int = 216):
-        self.dpi = dpi
+    def __init__(self, dpi: int | None = None):
+        self.dpi = resolve_pdf_render_dpi(dpi)
 
     def open(self, pdf_path: str | Path) -> fitz.Document:
         return fitz.open(str(pdf_path))
 
     def render_page(self, page: fitz.Page, page_num: int = 0) -> PDFPage:
-        """Render a single PDF page to an image."""
+        """High-DPI vector rasterization of one PDF page (then layout/OCR/formula)."""
         zoom = self.dpi / 72.0
         mat = fitz.Matrix(zoom, zoom)
         pix = page.get_pixmap(matrix=mat, alpha=False)

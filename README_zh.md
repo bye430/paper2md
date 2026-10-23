@@ -98,6 +98,15 @@ output/
     └── ...
 ```
 
+### 整图栅格 OCR（截图 / 照片正文）
+
+与 `pdf_renderer` 同一套 PyMuPDF OCR + 文本规范化，供截屏翻译等工具复用：
+
+```bash
+python -m src.cli ocr-text screenshot.png
+python -m src.cli ocr-text screenshot.png --ocr-dpi 300
+```
+
 ### 单张公式图片识别
 
 ```bash
@@ -118,7 +127,7 @@ python -m src.cli batch images_dir/ -o results.txt
 |------|--------|------|
 | `--output, -o` | PDF 同级目录 | 输出目录 |
 | `--pages, -p` | 全部 | 页码范围，如 `1-5` 或 `3` |
-| `--dpi` | 216 | 渲染 DPI，越高越清晰但越慢 |
+| `--dpi` | 800 | 先矢量高清渲染再识别（版面/OCR/公式）；可用环境变量 `INK2MD_PDF_DPI`，上限 800 |
 | `--device, -d` | cuda | 推理设备 |
 | `--layout-conf` | 0.25 | 版面检测置信度阈值 |
 
@@ -140,6 +149,7 @@ src/
 ├── recognizer.py             # UniMERNet 公式识别
 ├── table_recognizer.py       # StructTable 表格识别
 ├── pdf_renderer.py           # PDF 页面渲染与文本提取
+├── image_ocr.py              # 栅格图整图 OCR（PyMuPDF）
 └── md_assembler.py           # Markdown 组装输出
 ```
 

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+_script="$(readlink -f "${BASH_SOURCE[0]}")"
+_default_repo="$(cd "$(dirname "$_script")/.." && pwd)"
+root="${INK2MD_ROOT:-$_default_repo}"
+if [[ ! -d "$root" ]]; then
+    echo "ink2md: 目录不存在: $root（可设置 INK2MD_ROOT）" >&2
+    exit 1
+fi
+_conda="/mnt/steam/miniconda3/bin/conda"
+eval "$("$_conda" shell.bash hook)"
+conda activate Ink2MD
+cd "$root"
+exec python -m src.cli "$@"

@@ -37,21 +37,42 @@ class InlineFormulaDetector:
             device=self.device,
             verbose=False,
         )
+        return self._parse_results(results)[0]
 
-        regions = []
+    def detect_batch(self, images: list) -> list[list[FormulaRegion]]:
+        """Detect over multiple crops in one predict call.
+
+        YOLO 每次调用都有固定的前后处理开销；把同一页的多个正文块裁图
+        拼成一次 batch 推理，GPU 利用率更高。返回顺序与输入一致。
+        """
+        if not images:
+            return []
+        results = self.model.predict(
+            list(images),
+            imgsz=1888,
+            conf=self.conf_threshold,
+            device=self.device,
+            verbose=False,
+        )
+        return self._parse_results(results)
+
+    def _parse_results(self, results) -> list[list[FormulaRegion]]:
+        """ultralytics Results → 每张图一个 FormulaRegion 列表。"""
+        batches: list[list[FormulaRegion]] = []
         for result in results:
+            regions: list[FormulaRegion] = []
             boxes = result.boxes
-            if boxes is None:
-                continue
-            for i in range(len(boxes)):
-                cls_id = int(boxes.cls[i].item())
-                cat = "inline" if cls_id == 0 else "isolated"
-                regions.append(FormulaRegion(
-                    bbox=tuple(boxes.xyxy[i].cpu().numpy().tolist()),
-                    category=cat,
-                    confidence=float(boxes.conf[i].item()),
-                ))
-        return regions
+            if boxes is not None:
+                for i in range(len(boxes)):
+                    cls_id = int(boxes.cls[i].item())
+                    cat = "inline" if cls_id == 0 else "isolated"
+                    regions.append(FormulaRegion(
+                        bbox=tuple(boxes.xyxy[i].cpu().numpy().tolist()),
+                        category=cat,
+                        confidence=float(boxes.conf[i].item()),
+                    ))
+            batches.append(regions)
+        return batches
 
     def find_inline_in_bbox(
         self,

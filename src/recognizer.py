@@ -9,6 +9,8 @@ from omegaconf import OmegaConf
 from unimernet.models.unimernet.unimernet import UniMERModel
 from unimernet.processors import load_processor
 
+from formula_model_paths import detect_weight_name
+
 
 class FormulaRecognizer:
     """Recognize LaTeX formulas from images using UniMERNet."""
@@ -16,7 +18,7 @@ class FormulaRecognizer:
     def __init__(
         self,
         model_dir: str = "models/unimernet_tiny",
-        weight_name: str = "unimernet_tiny.pth",
+        weight_name: str | None = None,
         device: str | None = None,
         max_seq_len: int = 1536,
     ):
@@ -25,7 +27,9 @@ class FormulaRecognizer:
         self.device = torch.device(device)
 
         model_dir = str(Path(model_dir).resolve())
-        weight_path = str(Path(model_dir) / weight_name)
+        wt = (weight_name or "").strip() or detect_weight_name(Path(model_dir))
+        self.weight_name = wt
+        weight_path = str(Path(model_dir) / wt)
 
         model_cfg = OmegaConf.create({
             "model_name": "unimernet",

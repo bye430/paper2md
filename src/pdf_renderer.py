@@ -17,7 +17,7 @@ from PIL import Image
 # Same caps as Evince / TransRay pdf-page (TRANSRAY_PDF_DPI).
 DEFAULT_PDF_RENDER_DPI = 800
 MIN_PDF_RENDER_DPI = 96
-MAX_PDF_RENDER_DPI = 800
+MAX_PDF_RENDER_DPI = 1200
 
 
 def resolve_pdf_render_dpi(explicit: int | None = None) -> int:

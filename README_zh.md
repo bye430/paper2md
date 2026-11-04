@@ -43,8 +43,11 @@ pip install -r requirements.txt
 需要下载 4 个模型到 `models/` 目录：
 
 ```bash
-# 1. UniMERNet（公式识别，~500MB）
-huggingface-cli download wanderkid/unimernet_tiny --local-dir models/unimernet_tiny
+# 1. UniMERNet（公式识别；TransRay 默认 base，约 1.3GB）
+./scripts/download-unimernet.sh base
+# 或 small（773MB）/ tiny（441MB）：
+# ./scripts/download-unimernet.sh small
+# huggingface-cli download wanderkid/unimernet_tiny --local-dir models/unimernet_tiny
 
 # 2. DocLayout-YOLO（版面分析，~30MB）
 huggingface-cli download juliozhao/DocLayout-YOLO-DocStructBench \
@@ -64,7 +67,9 @@ huggingface-cli download U4R/StructTable-InternVL2-1B --local-dir models/struct_
 
 ```
 models/
-├── unimernet_tiny/        # 公式识别模型
+├── unimernet_base/        # 公式识别（默认，pytorch_model.pth）
+├── unimernet_small/       # 可选
+├── unimernet_tiny/        # 可选，体积最小
 ├── doclayout_yolo/        # 版面分析模型
 ├── mfd/                   # 公式检测模型 (yolo_v8_ft.pt)
 └── struct_table/          # 表格识别模型
